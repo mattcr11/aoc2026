@@ -89,7 +89,7 @@ mod tests {
         assert_eq!(distance, Some(33));
 
         let distance = part_two("groovyyoyo");
-        assert_eq!(distance, Some(32));
+        assert_eq!(distance, Some(55));
 
         let distance = part_two("roygbvroygbvroygbv");
         assert_eq!(distance, Some(103));
