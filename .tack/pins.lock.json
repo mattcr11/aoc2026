@@ -1,0 +1,14 @@
+{
+  "$declared": {
+    "nixpkgs": "github:NixOS/nixpkgs"
+  },
+  "nixpkgs": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "195077c3c01240c61766c4a629d669cf7a3bf8cf",
+    "narHash": "sha256-Sco2CVXUT/aeGIDkJhCArdLtSLhmFaROpsr58jCPghw=",
+    "lastModified": 1796692995,
+    "public": true
+  }
+}
