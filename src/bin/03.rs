@@ -1,23 +1,24 @@
-use std::{ops::Rem, str::FromStr};
+use std::{str::FromStr};
 
 advent_of_code::solution!(3);
 
 pub fn part_one(input: &str) -> Option<u64> {
     match Forest::from_str(input) {
-        Ok(forest) => {
-            Some(forest.boxes() as u64)
-        },
+        Ok(forest) => Some(forest.boxes() as u64),
         Err(_) => None,
     }
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    None
+    match Forest::from_str(input) {
+        Ok(forest) => Some(forest.boxes_with_rotation() as u64),
+        Err(_) => None,
+    }
 }
 
+#[derive(Clone)]
 struct Forest {
-    trees: Vec<Vec<usize>>,
-    width: usize,
+    pub trees: Vec<Vec<usize>>,
 }
 
 impl FromStr for Forest {
@@ -29,57 +30,14 @@ impl FromStr for Forest {
             .lines()
             .map(|line| line.match_indices("#").map(|(i, _)| i).collect::<Vec<_>>())
             .collect::<Vec<_>>();
-        let width = tree_indexes.len();
 
         Ok(Forest {
             trees: tree_indexes,
-            width,
         })
     }
 }
 
 impl Forest {
-    fn rotate_coordinate(&self, squares: i32, row: usize, column: usize) -> (usize, usize) {
-        let column_center = self.width as f32 / 2.0;
-        let row_center = self.trees.len() as f32 / 2.0;
-
-        let column_ring = (column_center - (column_center - column as f32).abs()).round() as usize;
-        let row_ring = (row_center - (row_center - row as f32).abs()).round() as usize;
-
-        let ring = column_ring.min(row_ring);
-
-        let ring_width = self.width - ring;
-        let ring_height = self.trees.len() - ring;
-        let ring_length = (ring_width + ring_height) * 2 - 4;
-
-        let ring_element_index = if row >= column {
-            row + column - 2 * ring
-        } else {
-            ring_length / 2 + (self.width - column) + (self.trees.len() - row) - 2 * ring
-        };
-
-        let rotated_ring_element_index =
-            (ring_element_index as i32 + squares).rem_euclid(ring_length as i32) as usize;
-
-        let (rotated_row, rotated_column) = if rotated_ring_element_index <= ring_length / 2 {
-            (
-                ring + rotated_ring_element_index.saturating_sub(ring_width),
-                ring + rotated_ring_element_index.min(ring_width),
-            )
-        } else {
-            (
-                ring + ring_height
-                    - rotated_ring_element_index.saturating_sub(ring_length / 2 + ring_width),
-                ring + ring_width
-                    - rotated_ring_element_index
-                        .saturating_sub(ring_length / 2)
-                        .min(ring_width),
-            )
-        };
-
-        (rotated_row, rotated_column)
-    }
-
     fn boxes(&self) -> usize {
         let mut box_count = 0;
 
@@ -87,25 +45,71 @@ impl Forest {
             for id_index in 0..self.trees[top_row].len().saturating_sub(1) {
                 let left_column = self.trees[top_row][id_index];
                 for right_column in self.trees[top_row][(id_index + 1)..].iter() {
-                    let row_offset = right_column - left_column;
+                    let row_offset = (*right_column).saturating_sub(left_column);
                     let bottom_row = top_row + row_offset;
                     if bottom_row >= self.trees.len() {
                         continue;
                     }
 
-                    match [left_column, *right_column]
+                    if [left_column, *right_column]
                         .iter()
                         .all(|item| self.trees[bottom_row].contains(item))
                     {
-                        true => {
-                            box_count += 1;
-                        }
-                        false => {}
+                        box_count += 1;
                     }
                 }
             }
         }
         box_count
+    }
+
+    fn boxes_with_rotation(&self) -> usize {
+        let mut boxes = 0; //HashSet::new();
+        for top_left_row in 0..(self.trees.len() - 1) {
+            for top_left_column in self.trees[top_left_row][0..self.trees[top_left_row].len()]
+                .iter()
+                .cloned()
+            {
+                for top_right_row in top_left_row..(self.trees.len()) {
+                    for top_right_column in self.trees[top_right_row]
+                        .iter()
+                        .cloned()
+                        .filter(|column| *column > top_left_column)
+                    {
+                        let dx = top_right_column - top_left_column;
+                        let dy = top_right_row - top_left_row;
+
+                        let bottom_right_row = top_right_row + dx;
+                        let bottom_right_column = match top_right_column.checked_sub(dy) {
+                            Some(column) => column,
+                            None => continue,
+                        };
+
+                        let bottom_left_row = match bottom_right_row.checked_sub(dy) {
+                            Some(row) => row,
+                            None => continue,
+                        };
+                        let bottom_left_column = match bottom_right_column.checked_sub(dx) {
+                            Some(column) => column,
+                            None => continue,
+                        };
+
+                        if let Some(bottom_right_row_reference) = self.trees.get(bottom_right_row) {
+                            if bottom_right_row_reference.contains(&bottom_right_column) {
+                                if let Some(bottom_left_row_reference) =
+                                    self.trees.get(bottom_left_row)
+                                {
+                                    if bottom_left_row_reference.contains(&bottom_left_column) {
+                                        boxes += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        boxes
     }
 }
 
@@ -139,7 +143,76 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        // existing test code...
+        // let result = part_two(&advent_of_code::template::read_file("examples", DAY));
+        // assert_eq!(result, None);
+
+        // Example with 5 squares
+        let input_5 = r"#.###
+.##.#
+##.##
+.#.#.
+.##.#";
+        assert_eq!(part_two(input_5), Some(5));
+
+        // Examples each containing 1 square
+        let inputs_1 = [
+            r"#...#
+.....
+.....
+.....
+#...#",
+            r".#...
+....#
+.....
+#....
+...#.",
+            r"..#..
+.....
+#...#
+.....
+..#..",
+            r"....#..
+.......
+#......
+.......
+......#
+.......
+..#....",
+        ];
+        for input in &inputs_1 {
+            assert_eq!(part_two(input), Some(1));
+        }
+
+        // Examples each containing 6 squares
+        let inputs_6 = [
+            r"#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#",
+            r"..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#..",
+        ];
+        for input in &inputs_6 {
+            assert_eq!(part_two(input), Some(6));
+        }
+
+        // Example containing 196 squares
+        let input_196 = r"#######
+#######
+#######
+#######
+#######
+#######
+#######";
+        assert_eq!(part_two(input_196), Some(196));
     }
 }
